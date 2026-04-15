@@ -8,8 +8,6 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   convertToUzs,
   generateCode,
-  isVariantProductUnit,
-  mergeVariantStocks,
   normalizeBarcode,
   normalizeProductCode,
   parseProductPayload,
@@ -282,12 +280,7 @@ export const restockProduct = asyncHandler(async (req, res) => {
   const wholesalePriceNew = convertToUzs(req.body?.wholesalePrice || 0, priceCurrency, DEFAULT_USD_RATE);
   const piecePriceNew = convertToUzs(req.body?.piecePrice || 0, priceCurrency, DEFAULT_USD_RATE);
   const rawPaidAmount = convertToUzs(req.body?.paidAmount || 0, priceCurrency, DEFAULT_USD_RATE);
-  const variantStocks = isVariantProductUnit(product.unit) ? req.body?.variantStocks || [] : [];
-  const normalizedVariants = isVariantProductUnit(product.unit) ? mergeVariantStocks([], variantStocks) : [];
-  const incomingQuantity =
-    isVariantProductUnit(product.unit)
-      ? normalizedVariants.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
-      : quantity;
+  const incomingQuantity = quantity;
 
   if (!Number.isFinite(incomingQuantity) || incomingQuantity <= 0) {
     return res.status(400).json({ message: "Kirim miqdori 0 dan katta bo'lishi kerak" });
@@ -350,10 +343,6 @@ export const restockProduct = asyncHandler(async (req, res) => {
     }
   }
 
-  if (isVariantProductUnit(product.unit)) {
-    product.variantStocks = mergeVariantStocks(product.variantStocks, normalizedVariants);
-  }
-
   await product.save();
 
   const purchase = await Purchase.create({
@@ -365,7 +354,7 @@ export const restockProduct = asyncHandler(async (req, res) => {
     productModel: product.code,
     quantity: incomingQuantity,
     unit: product.unit,
-    variants: normalizedVariants,
+    variants: [],
     purchasePrice,
     priceCurrency,
     usdRateUsed: DEFAULT_USD_RATE,
@@ -398,7 +387,7 @@ export const restockProduct = asyncHandler(async (req, res) => {
           barcode: product.barcode,
           unit: product.unit,
           quantity: incomingQuantity,
-          variants: normalizedVariants || [],
+          variants: [],
         },
       ],
       note: `Prihod: ${purchase.invoiceNumber}`,
