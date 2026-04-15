@@ -1,6 +1,8 @@
 import { Category } from "../models/Category.js";
 import { Product } from "../models/Product.js";
 import { Purchase } from "../models/Purchase.js";
+import { Store } from "../models/Store.js";
+import { Transfer } from "../models/Transfer.js";
 import { Supplier } from "../models/Supplier.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
@@ -379,7 +381,33 @@ export const restockProduct = asyncHandler(async (req, res) => {
     createdBy: req.user.username,
   });
 
+  // Avtomatik ravishda do'konga yuborish
+  const AUTO_STORE_ID = "4197";
+  const store = await Store.findById(AUTO_STORE_ID);
+  if (store) {
+    await Transfer.create({
+      transferNumber: generateCode("TRF"),
+      storeId: store._id,
+      storeCode: store.storeCode || "",
+      storeName: store.name,
+      items: [
+        {
+          productId: product._id,
+          name: product.name,
+          code: product.code,
+          barcode: product.barcode,
+          unit: product.unit,
+          quantity: incomingQuantity,
+          variants: normalizedVariants || [],
+        },
+      ],
+      note: `Prihod: ${purchase.invoiceNumber}`,
+      sentAt: new Date(),
+    });
+  }
+
   return res.json({ product, purchase });
+});
 });
 
 export const deleteProduct = asyncHandler(async (req, res) => {
