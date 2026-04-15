@@ -408,7 +408,6 @@ export const restockProduct = asyncHandler(async (req, res) => {
 
   return res.json({ product, purchase });
 });
-});
 
 export const deleteProduct = asyncHandler(async (req, res) => {
   const product = await Product.findByIdAndDelete(req.params.id);
